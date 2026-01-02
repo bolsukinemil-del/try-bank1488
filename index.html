@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Try-Bank | Официальный сайт</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+
+    <style>
+        :root {
+            --sber-green: #21a038;
+            --sber-dark: #008134;
+            --bg-color: #f4f7f6;
+            --white: #ffffff;
+            --gray: #666;
+            --shadow: 0 4px 20px rgba(0,0,0,0.08);
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        #app-container {
+            width: 100%;
+            max-width: 450px;
+            min-height: 100vh;
+            background: white;
+            box-shadow: 0 0 30px rgba(0,0,0,0.1);
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* --- Стилизация как в Сбербанке --- */
+        .header {
+            background: var(--sber-green);
+            padding: 20px;
+            color: white;
+            text-align: center;
+            font-size: 22px;
+            font-weight: bold;
+            border-bottom-left-radius: 20px;
+            border-bottom-right-radius: 20px;
+        }
+
+        .card-box {
+            background: linear-gradient(135deg, #1d976c, #93f9b9);
+            margin: 20px;
+            padding: 25px;
+            border-radius: 20px;
+            color: white;
+            box-shadow: 0 10px 25px rgba(33, 160, 56, 0.3);
+            position: relative;
+        }
+
+        .card-number {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 20px;
+            letter-spacing: 2px;
+            margin: 20px 0;
+        }
+
+        .balance-main { font-size: 32px; font-weight: bold; }
+        .balance-sub { font-size: 18px; opacity: 0.9; }
+
+        .btn-green {
+            background: var(--sber-green);
+            color: white;
+            border: none;
+            padding: 15px 25px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 90%;
+            margin: 10px auto;
+            display: block;
+            transition: 0.3s;
+        }
+
+        .btn-green:hover { background: var(--sber-dark); }
+
+        .screen { display: none; padding: 20px; animation: fadeIn 0.4s; }
+        .active { display: block; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Кликер */
+        #coin {
+            width: 180px;
+            height: 180px;
+            background: radial-gradient(circle, #2fb44a, #1d976c);
+            border-radius: 50%;
+            margin: 40px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 40px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            cursor: pointer;
+            user-select: none;
+            transition: 0.1s;
+        }
+        #coin:active { transform: scale(0.92); }
+
+        /* Машины */
+        .car-card {
+            border: 1px solid #eee;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+        }
+
+        /* Инвестиции */
+        .traffic-box {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .rect { width: 40px; height: 80px; border-radius: 8px; }
+        .rect.green { background: #4caf50; }
+        .rect.red { background: #f44336; }
+
+        /* Нижнее меню */
+        .nav-bar {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            max-width: 450px;
+            background: white;
+            display: flex;
+            justify-content: space-around;
+            padding: 15px 0;
+            border-top: 1px solid #eee;
+        }
+        .nav-item { cursor: pointer; color: var(--gray); font-size: 12px; text-align: center; }
+        .nav-item.active { color: var(--sber-green); font-weight: bold; }
+
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    
+    <div id="screen-auth" class="screen active">
+        <div class="header">Try-bank</div>
+        <div style="padding: 40px 20px; text-align: center;">
+            <input type="text" id="reg-name" placeholder="Ваше Имя" style="width: 85%; padding: 15px; margin-bottom: 10px; border-radius: 10px; border: 1px solid #ddd;">
+            <input type="email" id="reg-email" placeholder="Email" style="width: 85%; padding: 15px; margin-bottom: 10px; border-radius: 10px; border: 1px solid #ddd;">
+            <input type="password" id="reg-pass" placeholder="Пароль" style="width: 85%; padding: 15px; margin-bottom: 20px; border-radius: 10px; border: 1px solid #ddd;">
+            <button class="btn-green" onclick="registerUser()">Зарегистрироваться</button>
+            <button style="border:none; background:none; color:var(--sber-green); margin-top:15px; cursor:pointer;" onclick="loginUser()">Уже есть аккаунт? Войти</button>
+        </div>
+    </div>
+
+    <div id="screen-main" class="screen">
+        <div class="header">Главная</div>
+        <div class="card-box">
+            <div id="user-name" style="font-weight: bold;">Пользователь</div>
+            <div class="card-number" id="user-card-num">0000 0000 0000 0000</div>
+            <div class="balance-main"><span id="user-rub">0</span> ₽</div>
+            <div class="balance-sub"><span id="user-usd">0</span> $</div>
+        </div>
+        
+        <div style="padding: 10px;">
+            <button class="btn-green" onclick="openScreen('clicker')">🖱️ Заработать (Кликер)</button>
+            <button class="btn-green" onclick="openScreen('transfer')">💸 Перевести деньги</button>
+            <button class="btn-green" onclick="openScreen('exchange')">💱 Обмен валюты</button>
+            <button class="btn-green" onclick="openScreen('invest')">📈 Инвестиции</button>
+            <button class="btn-green" onclick="openScreen('cars')">🚗 Автосалон</button>
+        </div>
+        
+        <h3 style="margin-left: 20px;">История</h3>
+        <div id="history-list" style="padding: 0 20px;"></div>
+    </div>
+
+    <div id="screen-clicker" class="screen">
+        <button onclick="openScreen('main')" style="border:none; padding:10px;">⬅️ Назад</button>
+        <h2 style="text-align:center">Кликер</h2>
+        <div id="coin" onclick="clickMoney()">+₽</div>
+        <div style="text-align:center; font-size: 20px; margin-bottom: 20px;">У вас: <span id="clicker-rub">0</span> ₽</div>
+        <div id="upgrades" style="padding: 10px;">
+            <button class="btn-green" id="up1" onclick="buyUpgrade(500, 2)">Улучшить (2₽/клик) - 500₽</button>
+            <button class="btn-green" id="up2" onclick="buyUpgrade(2000, 3)">Улучшить (3₽/клик) - 2000₽</button>
+            <button class="btn-green" id="up3" onclick="buyUpgrade(10000, 4)">Улучшить (4₽/клик) - 10 000₽</button>
+            <button class="btn-green" id="up4" onclick="buyUpgrade(15000, 5)">Улучшить (5₽/клик) - 15 000₽</button>
+        </div>
+    </div>
+
+    <div id="screen-exchange" class="screen">
+        <button onclick="openScreen('main')" style="border:none; padding:10px;">⬅️ Назад</button>
+        <h2>Обмен валюты</h2>
+        
+        <div id="exchange-lock" style="background:#fff9c4; padding:20px; border-radius:15px; text-align:center;">
+            <h3>🔒 Требуется сертификат</h3>
+            <p>Чтобы менять валюту, нужно получить разрешение.</p>
+            <button class="btn-green" onclick="startExchangeQuest()">Получить разрешение</button>
+        </div>
+
+        <div id="exchange-quest" style="display:none;">
+            <p>1. Напишите 50 трехзначных чисел (через пробел):</p>
+            <textarea id="quest-numbers" rows="5" style="width:90%; border-radius:10px; padding:10px;"></textarea>
+            <p>2. Решите пример: <b>9 × 11 + 4 × 8</b></p>
+            <input type="number" id="quest-math" style="width:80%; padding:10px;">
+            <p>Цена заявки: <b>50 000 ₽</b></p>
+            <button class="btn-green" onclick="payForLicense()">Подать заявку</button>
+        </div>
+
+        <div id="exchange-wait" style="display:none; text-align:center;">
+            <h3>⏳ Заявка на рассмотрении</h3>
+            <p>Осталось ждать: <span id="timer">05:00:00</span></p>
+        </div>
+
+        <div id="exchange-ready" style="display:none;">
+            <div style="background:#e8f5e9; padding:20px; border-radius:15px;">
+                <p>Курс: 1$ = 100₽</p>
+                <input type="number" id="ex-rub" placeholder="Рубли" oninput="document.getElementById('ex-usd').value = this.value/100">
+                <p>⬇️</p>
+                <input type="number" id="ex-usd" placeholder="Доллары" oninput="document.getElementById('ex-rub').value = this.value*100">
+                <button class="btn-green" onclick="confirmExchange()">Обменять</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-cars" class="screen">
+        <button onclick="openScreen('main')" style="border:none; padding:10px;">⬅️ Назад</button>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2>Автосалон</h2>
+            <div id="user-hp" style="color:red; font-weight:bold;">HP: 100</div>
+        </div>
+        <div id="car-shop-list"></div>
+    </div>
+
+    <div id="screen-transfer" class="screen">
+        <button onclick="openScreen('main')" style="border:none; padding:10px;">⬅️ Назад</button>
+        <h2>Перевод по карте</h2>
+        <input type="text" id="tr-card" placeholder="Номер карты (XXXX...)" style="width:90%; padding:15px; margin-bottom:10px;">
+        <input type="number" id="tr-sum" placeholder="Сумма ₽" style="width:90%; padding:15px; margin-bottom:20px;">
+        <button class="btn-green" onclick="sendMoney()">Отправить деньги</button>
+    </div>
+
+    <div id="screen-invest" class="screen">
+        <button onclick="openScreen('main')" style="border:none; padding:10px;">⬅️ Назад</button>
+        <h2>Инвестиции</h2>
+        <div id="traffic-display" class="traffic-box"></div>
+        <div style="background:#eee; padding:15px; border-radius:10px; font-size:12px; margin-bottom:20px;">
+            <b>Обучение:</b><br>
+            🟩🟩 -> 📉 Вниз (Красный)<br>
+            🟥🟩 -> 📈 Вверх (Зеленый)<br>
+            🟥🟥🟥 -> 📈 Вверх (Зеленый)<br>
+            🟩🟩🟩 -> 📉 Вниз (Красный)
+        </div>
+        <input type="number" id="bet-sum" placeholder="Ставка ₽" style="width:90%; padding:10px;">
+        <div style="display:flex; gap:10px; margin-top:10px;">
+            <button class="btn-green" style="background:#f44336;" onclick="makeBet('down')">ВНИЗ</button>
+            <button class="btn-green" onclick="makeBet('up')">ВВЕРХ</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // КОНФИГУРАЦИЯ ТВОЕГО FIREBASE
+    const firebaseConfig = {
+        apiKey: "AIzaSyD1LQ0vd79jZKVlZCUoH2M0A833JB6SSKU",
+        authDomain: "try-bank-2ca5b.firebaseapp.com",
+        databaseURL: "https://try-bank-2ca5b-default-rtdb.firebaseio.com",
+        projectId: "try-bank-2ca5b",
+        storageBucket: "try-bank-2ca5b.firebasestorage.app",
+        messagingSenderId: "211650984196",
+        appId: "1:211650984196:web:37fe4413eba1970c137851"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const auth = firebase.auth();
+
+    let uData = null;
+    let currentTraffic = [];
+
+    // --- ЛОГИКА АВТОРИЗАЦИИ ---
+    function registerUser() {
+        const email = document.getElementById('reg-email').value;
+        const pass = document.getElementById('reg-pass').value;
+        const name = document.getElementById('reg-name').value;
+        
+        if(!email || !name || pass.length < 6) return alert("Заполните всё правильно!");
+
+        auth.createUserWithEmailAndPassword(email, pass).then(res => {
+            const cardNum = generateCard();
+            const initial = {
+                uid: res.user.uid,
+                name: name,
+                card: cardNum,
+                rub: 100,
+                usd: 0,
+                clickPower: 1,
+                hp: 100,
+                hasLicense: false,
+                licenseTime: 0,
+                cars: [],
+                history: [{msg: "Открытие счета", sum: "+100"}]
+            };
+            db.ref('users/' + res.user.uid).set(initial);
+            db.ref('cards/' + cardNum.replace(/\s/g,'')).set(res.user.uid);
+            alert("Счет открыт!");
+        }).catch(e => alert(e.message));
+    }
+
+    function loginUser() {
+        const email = document.getElementById('reg-email').value;
+        const pass = document.getElementById('reg-pass').value;
+        auth.signInWithEmailAndPassword(email, pass).catch(e => alert("Ошибка входа"));
+    }
+
+    auth.onAuthStateChanged(user => {
+        if(user) {
+            db.ref('users/' + user.uid).on('value', snap => {
+                uData = snap.val();
+                updateUI();
+                openScreen('main');
+            });
+        } else {
+            openScreen('auth');
+        }
+    });
+
+    // --- ФУНКЦИИ БАНКА ---
+    function generateCard() {
+        let res = "";
+        for(let i=0; i<4; i++) res += Math.floor(1000 + Math.random()*9000) + (i<3?" ":"");
+        return res;
+    }
+
+    function openScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById('screen-' + id).classList.add('active');
+        if(id === 'cars') renderCars();
+        if(id === 'invest') renderInvest();
+    }
+
+    function updateUI() {
+        if(!uData) return;
+        document.getElementById('user-name').innerText = uData.name;
+        document.getElementById('user-card-num').innerText = uData.card;
+        document.getElementById('user-rub').innerText = Math.floor(uData.rub).toLocaleString();
+        document.getElementById('user-usd').innerText = uData.usd.toLocaleString();
+        document.getElementById('clicker-rub').innerText = Math.floor(uData.rub);
+        document.getElementById('user-hp').innerText = "HP: " + uData.hp;
+
+        // Лицензия и таймер
+        const now = Date.now();
+        if(uData.hasLicense) {
+            document.getElementById('exchange-lock').style.display = 'none';
+            document.getElementById('exchange-ready').style.display = 'block';
+        } else if(uData.licenseTime > now) {
+            document.getElementById('exchange-lock').style.display = 'none';
+            document.getElementById('exchange-wait').style.display = 'block';
+            startTimer(uData.licenseTime);
+        }
+
+        // История
+        const hList = document.getElementById('history-list');
+        hList.innerHTML = "";
+        if(uData.history) {
+            uData.history.slice(-4).reverse().forEach(h => {
+                hList.innerHTML += `<div style="display:flex; justify-content:space-between; padding:10px; border-bottom:1px solid #eee"><span>${h.msg}</span><b>${h.sum}</b></div>`;
+            });
+        }
+    }
+
+    // КЛИКЕР
+    function clickMoney() {
+        db.ref('users/' + uData.uid).child('rub').set(uData.rub + uData.clickPower);
+    }
+
+    function buyUpgrade(cost, power) {
+        if(uData.rub >= cost) {
+            db.ref('users/' + uData.uid).update({ rub: uData.rub - cost, clickPower: power });
+        } else alert("Недостаточно денег!");
+    }
+
+    // ОБМЕН
+    function startExchangeQuest() {
+        document.getElementById('exchange-lock').style.display = 'none';
+        document.getElementById('exchange-quest').style.display = 'block';
+    }
+
+    function payForLicense() {
+        const nums = document.getElementById('quest-numbers').value.split(' ').filter(n => n.length === 3);
+        const math = document.getElementById('quest-math').value;
+        if(nums.length < 50) return alert("Нужно 50 трехзначных чисел!");
+        if(math != 131) return alert("Математика неверна! (9*11=99, 4*8=32, 99+32=131)");
+        if(uData.rub < 50000) return alert("Нужно 50 000 ₽ на пошлину!");
+
+        db.ref('users/' + uData.uid).update({
+            rub: uData.rub - 50000,
+            licenseTime: Date.now() + (5 * 60 * 60 * 1000)
+        });
+    }
+
+    function startTimer(endTime) {
+        const i = setInterval(() => {
+            const left = endTime - Date.now();
+            if(left <= 0) {
+                db.ref('users/' + uData.uid).update({ hasLicense: true });
+                clearInterval(i);
+                return;
+            }
+            const h = Math.floor(left/3600000);
+            const m = Math.floor((left%3600000)/60000);
+            const s = Math.floor((left%60000)/1000);
+            document.getElementById('timer').innerText = `${h}:${m}:${s}`;
+        }, 1000);
+    }
+
+    function confirmExchange() {
+        const rub = parseFloat(document.getElementById('ex-rub').value);
+        if(uData.rub >= rub) {
+            db.ref('users/' + uData.uid).update({ rub: uData.rub - rub, usd: uData.usd + (rub/100) });
+            alert("Успешно!");
+        }
+    }
+
+    // ИНВЕСТИЦИИ
+    function renderInvest() {
+        const box = document.getElementById('traffic-display');
+        box.innerHTML = "";
+        currentTraffic = [];
+        for(let i=0; i<3; i++) {
+            const color = Math.random() > 0.5 ? 'green' : 'red';
+            currentTraffic.push(color);
+            box.innerHTML += `<div class="rect ${color}"></div>`;
+        }
+    }
+
+    function makeBet(dir) {
+        const bet = parseFloat(document.getElementById('bet-sum').value);
+        if(!bet || uData.rub < bet) return alert("Мало денег");
+
+        let result = "up";
+        const g = currentTraffic.filter(c => c === 'green').length;
+        const r = currentTraffic.filter(c => c === 'red').length;
+
+        if(g === 2) result = "down";
+        if(r === 1 && g === 1) result = "up";
+        if(r === 3) result = "up";
+        if(g === 3) result = "down";
+
+        if(dir === result) {
+            db.ref('users/' + uData.uid).update({ rub: uData.rub + bet });
+            alert("✅ Победа!");
+        } else {
+            db.ref('users/' + uData.uid).update({ rub: uData.rub - bet });
+            alert("❌ Проигрыш");
+        }
+        renderInvest();
+    }
+
+    // АВТОМОБИЛИ
+    const cars = [
+        {name: "Lada Granta", price: 10000}, {name: "Kia Rio", price: 30000},
+        {name: "BMW M5", price: 100000}, {name: "Tesla S", price: 200000},
+        {name: "Porsche 911", price: 500000}, {name: "Ferrari", price: 1000000},
+        {name: "Lamborghini", price: 2000000}, {name: "Bugatti", price: 5000000},
+        {name: "Rolls Royce", price: 10000000}, {name: "Batmobile", price: 50000000}
+    ];
+
+    function renderCars() {
+        const list = document.getElementById('car-shop-list');
+        list.innerHTML = "";
+        cars.forEach(car => {
+            const has = uData.cars && uData.cars.includes(car.name);
+            list.innerHTML += `
+                <div class="car-card">
+                    <span><b>${car.name}</b><br>${car.price}₽</span>
+                    <button class="btn-green" style="width:120px" onclick="${has?'drive()':'buyCar(\''+car.name+'\','+car.price+')'}">
+                        ${has ? 'ЕХАТЬ' : 'КУПИТЬ'}
+                    </button>
+                </div>`;
+        });
+    }
+
+    function buyCar(name, price) {
+        if(uData.rub >= price) {
+            const myCars = uData.cars || [];
+            myCars.push(name);
+            db.ref('users/' + uData.uid).update({ rub: uData.rub - price, cars: myCars });
+        } else alert("Не хватает!");
+    }
+
+    function drive() {
+        if(uData.hp <= 0) return alert("Вы при смерти, нельзя водить!");
+        const dmg = Math.floor(Math.random() * 20);
+        db.ref('users/' + uData.uid).update({ hp: Math.max(0, uData.hp - dmg) });
+        alert("Поездка совершена! Повреждения: -" + dmg + "HP");
+    }
+
+    // ПЕРЕВОДЫ
+    async function sendMoney() {
+        const card = document.getElementById('tr-card').value.replace(/\s/g,'');
+        const sum = parseFloat(document.getElementById('tr-sum').value);
+        if(uData.rub < sum) return alert("Мало денег");
+
+        const targetSnap = await db.ref('cards/' + card).once('value');
+        const targetUid = targetSnap.val();
+        if(!targetUid) return alert("Карта не найдена");
+
+        db.ref('users/' + targetUid).once('value', s => {
+            const d = s.val();
+            db.ref('users/' + targetUid).update({
+                rub: d.rub + sum,
+                history: [...(d.history||[]), {msg: "От "+uData.name, sum: "+"+sum}]
+            });
+            db.ref('users/' + uData.uid).update({
+                rub: uData.rub - sum,
+                history: [...(uData.history||[]), {msg: "Перевод на "+card, sum: "-"+sum}]
+            });
+            alert("Переведено!");
+        });
+    }
+</script>
+</body>
+</html>
